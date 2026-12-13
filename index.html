@@ -454,14 +454,29 @@ code{background:#0a0d13;border:1px solid var(--line2);border-radius:5px;padding:
   .tbar .kbd{display:none}
   .tbar .btn{flex-shrink:0}
 }
-/* platform switch (YouTube | Facebook) */
-.plat{flex-shrink:0}
-.plat button{display:inline-flex;align-items:center;gap:6px}
-.plat button .pd{width:7px;height:7px;border-radius:99px;background:#ff3d3d}
-.plat button[data-p="fb"] .pd{background:#1877f2}
 .tag.fbreel{background:rgba(24,119,242,.16);color:#6fa8ff;margin-right:5px}
 .tag.fbauto{background:rgba(47,158,104,.18);color:#5fd39a;margin-right:5px}
-@media(max-width:640px){.plat button{padding:6px 9px}.plat .pl{display:none}.plat button::after{content:attr(data-s);font-size:12px}}
+/* platform icon (bottom-right tab on phones, sidebar foot on desktop): tap = list, double-tap = last app */
+.platbtn{touch-action:manipulation;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent;color:var(--faint)}
+.pav{display:inline-flex;width:26px;height:26px;border-radius:99px;align-items:center;justify-content:center;
+  box-shadow:0 0 0 2px #08090c,0 0 0 3.5px rgba(255,255,255,.28);transition:transform .15s;flex-shrink:0}
+.pav svg{width:16px;height:16px}
+.platbtn:active .pav{transform:scale(.9)}
+.tab.platbtn{color:var(--faint)}
+.tab.platbtn .pl{font:600 10.5px/1 inherit;letter-spacing:.02em}
+.tab.platbtn .pav{width:24px;height:24px}
+.sb-plat{display:flex;align-items:center;gap:10px;width:100%;padding:11px 14px;border-top:1px solid var(--line);
+  font:600 13px/1 inherit;text-align:left;color:var(--fg)}
+.sb-plat .sw{margin-left:auto;font-size:11px;color:var(--faint);font-weight:500}
+@media(max-width:1000px){.sb-plat{display:none}}
+.pmenu-scrim{position:fixed;inset:0;z-index:80;background:rgba(3,5,9,.45);animation:fadeIn .15s both}
+.pmenu{position:fixed;z-index:81;min-width:230px;background:var(--raised);border:1px solid var(--line3);
+  border-radius:16px;padding:6px;box-shadow:0 18px 50px rgba(0,0,0,.6);animation:fadeIn .15s both}
+.pmenu .pm-h{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);padding:8px 10px 6px}
+.pmenu button{display:flex;align-items:center;gap:11px;width:100%;background:none;border:0;color:var(--fg);
+  font:600 14px/1 inherit;padding:10px;border-radius:11px;cursor:pointer;text-align:left}
+.pmenu button:hover,.pmenu button:active{background:var(--raised2)}
+.pmenu button .ck{margin-left:auto;color:var(--accent);font-size:16px}
 </style>
 </head>
 <body>
@@ -482,6 +497,7 @@ code{background:#0a0d13;border:1px solid var(--line2);border-radius:5px;padding:
       </div>
     </div>
     <div class="sb-scroll" id="sbScroll"></div>
+    <button class="platbtn sb-plat" id="platSb" aria-label="Switch app"><span class="pav"></span><span class="pl">YouTube</span><span class="sw">tap to switch</span></button>
     <div class="sb-foot"><span class="beat" id="beat"></span><span id="beatTxt">idle</span></div>
   </aside>
   <div class="scrim2" id="scrim2"></div>
@@ -491,9 +507,6 @@ code{background:#0a0d13;border:1px solid var(--line2);border-radius:5px;padding:
       <button class="btn hamb" id="hamb" aria-label="Menu">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
       </button>
-      <div class="seg plat" id="plat">
-        <button data-p="yt" data-s="YT" class="on"><span class="pd"></span><span class="pl">YouTube</span></button>
-        <button data-p="fb" data-s="FB"><span class="pd"></span><span class="pl">Facebook</span></button></div>
       <div class="crumb" id="crumb">Overview</div>
       <span class="grow"></span>
       <button class="btn" id="cmd" title="Ctrl+K">
@@ -525,11 +538,8 @@ code{background:#0a0d13;border:1px solid var(--line2);border-radius:5px;padding:
     <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round">
       <circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg>
     <span>Search</span></button>
-  <button class="tab" data-tab="setup" aria-label="Settings">
-    <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="3.2"/>
-      <path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
-    <span>Settings</span></button>
+  <button class="tab platbtn" id="platTab" data-tab="plat" aria-label="Switch app">
+    <span class="pav"></span><span class="pl">YouTube</span></button>
 </nav>
 
 <div id="modalHost"></div>
@@ -1245,10 +1255,10 @@ function missHTML(c){
    A deployed fix is worthless if the page never re-runs. The build stamps its id here
    and publishes the same id in version.json; when the app returns to the foreground it
    compares the two and reloads once if the deploy moved on. */
-const BUILD_ID="0fae9f730e14";
+const BUILD_ID="0b57216e1312";
 let updateChecking=false;
 async function checkForUpdate(){
-  if(!SERVED||BUILD_ID==="0fae9f730e14"||updateChecking) return;
+  if(!SERVED||BUILD_ID==="0b57216e1312"||updateChecking) return;
   updateChecking=true;
   try{
     const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});
@@ -1985,9 +1995,57 @@ function fbSidebar(){
         <span class="pip ${p.auto?"g":"a"}" ${p.auto?"":'style="background:var(--faint)"'}></span></div>`).join("")}`;
   $$("#sbScroll .nav").forEach(el=>el.onclick=()=>{location.hash="#/"+el.dataset.go;closeSb();});
 }
+/* Platforms the app switches between. A new one later = one entry here plus its routes. */
+const PLATFORMS=[
+  {id:"yt",name:"YouTube",bg:"#ff0033",home:"",
+   icon:'<svg viewBox="0 0 24 24"><path d="M9.5 7.6v8.8l7-4.4z" fill="#fff"/></svg>'},
+  {id:"fb",name:"Facebook",bg:"#1877f2",home:"#/fb",
+   icon:'<svg viewBox="0 0 24 24"><path d="M13.4 20v-6.6h2.3l.4-2.7h-2.7V9c0-.8.3-1.4 1.4-1.4h1.4V5.2c-.3 0-1.1-.1-2.1-.1-2.1 0-3.5 1.3-3.5 3.6v2h-2.3v2.7h2.3V20z" fill="#fff"/></svg>'},
+];
+const PLAT_PREV_KEY="md_platform_prev";
+const curPlat=()=>isFbRoute(route())?"fb":"yt";
+function goPlat(id){
+  const cur=curPlat(); if(id===cur) return;
+  try{localStorage.setItem(PLAT_PREV_KEY,cur)}catch{}
+  const p=PLATFORMS.find(x=>x.id===id); Q="";
+  if(p.home){ location.hash=p.home; return; }
+  history.pushState(null,"",location.pathname+location.search);
+  FB_DRAWN=null; render(); scrollTo({top:0});
+}
+function lastPlat(){
+  const cur=curPlat(), prev=localStorage.getItem(PLAT_PREV_KEY);
+  return prev&&prev!==cur&&PLATFORMS.some(p=>p.id===prev)?prev:PLATFORMS.find(p=>p.id!==cur).id;
+}
+function closePlatMenu(){ const h=$("#pmenuHost"); if(h) h.parentNode.removeChild(h); }
+function openPlatMenu(anchor){
+  closePlatMenu();
+  const cur=curPlat(), r=anchor.getBoundingClientRect();
+  const host=document.createElement("div"); host.id="pmenuHost";
+  host.innerHTML=`<div class="pmenu-scrim"></div><div class="pmenu"><div class="pm-h">Switch app</div>
+    ${PLATFORMS.map(p=>`<button data-p="${p.id}"><span class="pav" style="background:${p.bg}">${p.icon}</span>${p.name}
+      ${p.id===cur?'<span class="ck">✓</span>':""}</button>`).join("")}</div>`;
+  document.body.appendChild(host);
+  const m=host.querySelector(".pmenu"), w=m.offsetWidth, h=m.offsetHeight;
+  m.style.left=Math.max(10,Math.min(innerWidth-w-10,r.right-w))+"px";
+  m.style.top=Math.max(10,r.top-h-10)+"px";
+  host.querySelector(".pmenu-scrim").onclick=closePlatMenu;
+  host.querySelectorAll("button[data-p]").forEach(b=>b.onclick=()=>{closePlatMenu();goPlat(b.dataset.p);});
+}
+/* single tap = list of apps, double tap = back to the last app (like Facebook's profile switch) */
+function wirePlatBtn(el){
+  if(!el) return; let timer=null;
+  el.addEventListener("dblclick",e=>e.preventDefault());
+  el.onclick=e=>{
+    e.preventDefault();
+    if(timer){ clearTimeout(timer); timer=null; closePlatMenu(); goPlat(lastPlat()); return; }
+    timer=setTimeout(()=>{ timer=null; openPlatMenu(el); },260);
+  };
+}
 function platSwitch(){
   const fb=isFbRoute(route());
-  $$("#plat button").forEach(b=>b.classList.toggle("on",(b.dataset.p==="fb")===fb));
+  const pl=PLATFORMS.find(x=>x.id===(fb?"fb":"yt"));
+  $$(".platbtn").forEach(b=>{const a=b.querySelector(".pav"); a.style.background=pl.bg; a.innerHTML=pl.icon;
+    b.querySelector(".pl").textContent=pl.name;});
   document.body.classList.toggle("is-fb",fb);
   const lb=$('#tabbar .tab[data-tab="channels"] span'); if(lb) lb.textContent=fb?"Pages":"Channels";
   try{localStorage.setItem(PLAT_KEY,fb?"fb":"yt")}catch{}
@@ -2005,11 +2063,7 @@ async function fbRender(r){
   draw();
   if(!FB.at&&!FB.err){ await fbLoad(); draw(); }
 }
-$$("#plat button").forEach(b=>b.onclick=()=>{
-  const fb=b.dataset.p==="fb";
-  if(fb===isFbRoute(route())) return;
-  Q=""; location.hash=fb?"#/fb":"";
-});
+wirePlatBtn($("#platTab")); wirePlatBtn($("#platSb")); platSwitch();
 if(!location.hash && localStorage.getItem(PLAT_KEY)==="fb") history.replaceState(null,"","#/fb");
 
 /* ══ tab bar ══ */
@@ -2024,9 +2078,9 @@ function tabs(){
             : (r ? "channels" : "");   /* a channel page belongs under Channels */
   $$("#tabbar .tab").forEach(b=>b.classList.toggle("on",b.dataset.tab===cur));
 }
-$$("#tabbar .tab").forEach(b=>b.onclick=()=>{
+$$("#tabbar .tab:not(.platbtn)").forEach(b=>b.onclick=()=>{
   let to=b.dataset.tab;
-  if(isFbRoute(route())&&to!=="setup") to={"":"fb",channels:"fb/pages",search:"fb/search"}[to];
+  if(isFbRoute(route())) to={"":"fb",channels:"fb/pages",search:"fb/search"}[to];
   if(route()===to) scrollTo({top:0,behavior:"smooth"});
   location.hash=to?"#/"+to:"";
 });
