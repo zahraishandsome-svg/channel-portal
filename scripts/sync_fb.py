@@ -94,6 +94,8 @@ accounts = fb("me/accounts", fields="id,name,access_token,followers_count,fan_co
 pages = []
 VFIELDS = ("id,description,title,created_time,length,permalink_url,views,picture,"
            "likes.summary(true).limit(0),comments.summary(true).limit(0)")
+# owner 2026-12-13: the app shows only pages added to the workflow (fb_pages.yaml)
+accounts = [a for a in accounts if str(a["id"]) in auto]
 for a in accounts:
     pt = a.get("access_token")
     vids, url, err = [], None, None
