@@ -460,7 +460,12 @@ code{background:#0a0d13;border:1px solid var(--line2);border-radius:5px;padding:
 .platbtn{touch-action:manipulation;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent;color:var(--faint)}
 .pav{display:inline-flex;width:26px;height:26px;border-radius:99px;align-items:center;justify-content:center;
   box-shadow:0 0 0 2px #08090c,0 0 0 3.5px rgba(255,255,255,.28);transition:transform .15s;flex-shrink:0}
-.pav svg{width:16px;height:16px}
+.pav{position:relative}
+.pav>svg{width:16px;height:16px}
+/* small switch-arrows badge on the icon, like Facebook's profile switcher: double tap = switch */
+.pav .psw{position:absolute;top:-5px;right:-6px;width:13px;height:13px;border-radius:99px;background:#2a2d35;
+  box-shadow:0 0 0 1.5px #08090c;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.pav .psw svg{width:9px;height:9px}
 .platbtn:active .pav{transform:scale(.9)}
 .tab.platbtn{color:var(--faint)}
 .tab.platbtn .pl{font:600 10.5px/1 inherit;letter-spacing:.02em}
@@ -1255,10 +1260,10 @@ function missHTML(c){
    A deployed fix is worthless if the page never re-runs. The build stamps its id here
    and publishes the same id in version.json; when the app returns to the foreground it
    compares the two and reloads once if the deploy moved on. */
-const BUILD_ID="0b57216e1312";
+const BUILD_ID="5cf73ad2a21d";
 let updateChecking=false;
 async function checkForUpdate(){
-  if(!SERVED||BUILD_ID==="0b57216e1312"||updateChecking) return;
+  if(!SERVED||BUILD_ID==="5cf73ad2a21d"||updateChecking) return;
   updateChecking=true;
   try{
     const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});
@@ -2041,10 +2046,11 @@ function wirePlatBtn(el){
     timer=setTimeout(()=>{ timer=null; openPlatMenu(el); },260);
   };
 }
+const PSW='<span class="psw"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h14l-4-4"/><path d="M20 15H6l4 4"/></svg></span>';
 function platSwitch(){
   const fb=isFbRoute(route());
   const pl=PLATFORMS.find(x=>x.id===(fb?"fb":"yt"));
-  $$(".platbtn").forEach(b=>{const a=b.querySelector(".pav"); a.style.background=pl.bg; a.innerHTML=pl.icon;
+  $$(".platbtn").forEach(b=>{const a=b.querySelector(".pav"); a.style.background=pl.bg; a.innerHTML=pl.icon+PSW;
     b.querySelector(".pl").textContent=pl.name;});
   document.body.classList.toggle("is-fb",fb);
   const lb=$('#tabbar .tab[data-tab="channels"] span'); if(lb) lb.textContent=fb?"Pages":"Channels";
