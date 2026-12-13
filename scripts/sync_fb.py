@@ -99,8 +99,16 @@ accounts = [a for a in accounts if str(a["id"]) in auto]
 for a in accounts:
     pt = a.get("access_token")
     vids, url, err = [], None, None
+    au0 = auto.get(str(a["id"]))
     try:
-        r = fb(f"{a['id']}/videos", access_token=pt, fields=VFIELDS, limit=50)
+        # owner 2026-12-13: only the Reels this workflow posted, read one by one by id
+        ids = [i for i in (au0 or {}).get("posted", {}) if i and i != "None"]
+        r = {"data": []}
+        for vid_id in ids:
+            try:
+                r["data"].append(fb(vid_id, access_token=pt, fields=VFIELDS))
+            except Exception as e:
+                print(f"  video {vid_id}: {e}")
         while True:
             for v in r.get("data", []):
                 link = v.get("permalink_url") or ""

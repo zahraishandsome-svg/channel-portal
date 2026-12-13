@@ -1245,10 +1245,10 @@ function missHTML(c){
    A deployed fix is worthless if the page never re-runs. The build stamps its id here
    and publishes the same id in version.json; when the app returns to the foreground it
    compares the two and reloads once if the deploy moved on. */
-const BUILD_ID="cd817955fb24";
+const BUILD_ID="0fae9f730e14";
 let updateChecking=false;
 async function checkForUpdate(){
-  if(!SERVED||BUILD_ID==="cd817955fb24"||updateChecking) return;
+  if(!SERVED||BUILD_ID==="0fae9f730e14"||updateChecking) return;
   updateChecking=true;
   try{
     const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});
@@ -1813,8 +1813,8 @@ function fbCard(p,prev,top,i){
     <div class="mets">
       <div class="met"><div class="k">Followers</div>
         <div class="v">${kf(p.followers)}${pf!==undefined?trendEl(p.followers,pf):""}</div></div>
-      <div class="met"><div class="k">Views · last ${p.count}</div><div class="v">${kf(p.views)}</div></div>
-      <div class="met"><div class="k">Videos</div><div class="v">${nf(p.count)}</div></div>
+      <div class="met"><div class="k">Workflow views</div><div class="v">${kf(p.views)}</div></div>
+      <div class="met"><div class="k">Workflow posts</div><div class="v">${nf(p.count)}</div></div>
       <div class="met"><div class="k">Avg per video</div><div class="v">${p.avg===null?"—":kf(p.avg)}</div></div>
     </div>
     ${p.error?`<div class="miss"><div><b>Videos could not be read</b><span class="why">&nbsp;— ${esc(p.error)}</span></div></div>`:""}
@@ -1836,14 +1836,14 @@ function fbTable(rows,prev,maxPD,best,showPage){
       <td><a class="vcell" href="${esc(v.url)}" target="_blank" rel="noopener">
         ${v.thumb?`<img class="thumb" src="${esc(v.thumb)}" alt="" loading="lazy">`:`<span class="thumb"></span>`}
         <span class="vmeta"><span class="vtitle">${best&&v.id===best.id?'★ ':''}${v.title?esc(v.title):`<span style="color:var(--faint)">${v.reel?"Reel":"Video"} · ${new Date(v.published).toLocaleDateString([], {day:"numeric",month:"short"})}</span>`}</span>
-        <span class="vsub">${v.isNew?'<span class="tag">NEW</span>':""}${v.reel?'<span class="tag fbreel">REEL</span>':""}${v.auto?'<span class="tag fbauto">AUTO</span>':""}${kf(v.views)} views <span style="opacity:.45">&middot;</span> ${kf(v.likes)} ${v.likes===1?"like":"likes"}</span></span></a></td>
+        <span class="vsub">${v.isNew?'<span class="tag">NEW</span>':""}${v.reel?'<span class="tag fbreel">REEL</span>':""}${kf(v.views)} views <span style="opacity:.45">&middot;</span> ${kf(v.likes)} ${v.likes===1?"like":"likes"}</span></span></a></td>
       <td style="color:var(--faint);white-space:nowrap">${ago(v.published)}</td>
       <td class="n"><b>${nf(v.views)}</b></td>
       <td class="n">${nf(v.perDay)}${v.perDay?`<div class="meter"><i style="width:${Math.max(3,v.perDay/maxPD*100)}%"></i></div>`:""}</td>
       <td class="n">${trendEl(v.views,prev?.videos?.[v.id])}</td>
       <td class="n">${v.eng===null?"—":v.eng.toFixed(1)+"%"}</td>
       <td class="n">${nf(v.likes)}</td><td class="n">${nf(v.comments)}</td></tr>`).join("")
-    :`<tr><td colspan="${cols.length}"><div class="blank"><div class="bi">⌕</div>Nothing matches this filter.</div></td></tr>`}
+    :`<tr><td colspan="${cols.length}"><div class="blank"><div class="bi">⌕</div>${Q?"Nothing matches this search.":"No workflow post yet — the first one appears here after the next upload slot."}</div></td></tr>`}
   </tbody></table></div></div>`;
 }
 function fbSort(rows,prev){
@@ -1856,7 +1856,7 @@ let FB_FILTER=null;
 function fbFoot(){
   return [`Data from Facebook, refreshed every 30 minutes${FB.updated?` — last at <b>${new Date(FB.updated).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</b>`:""}.`,
     `<b>Views / day</b> = lifetime views ÷ days since posting. <b>24h</b> fills in from the second day you open this.`,
-    `Each page shows its newest ${100} videos and Reels.`].join("<br>");
+    `Only videos posted by the workflow are shown; the page's older videos are left out.`].join("<br>");
 }
 function fbGate(){
   if(FB.err){ $("#page").innerHTML=`<div class="alert e" style="max-width:640px"><b>Facebook data unavailable.</b><br>${esc(FB.err)}</div>`; return true; }
@@ -1883,7 +1883,7 @@ function fbOverview(){
   $("#page").innerHTML=`
     <div class="stats">
       ${statCard("Total followers",kf(tF),pF!==null?trendEl(tF,pF)+` vs ${prev.key}`:"tracking starts today","",0)}
-      ${statCard("Views · recent posts",kf(tV),`newest ${100} per page`,"",.04)}
+      ${statCard("Workflow views",kf(tV),`${nf(V.length)} workflow posts`,"",.04)}
       ${statCard("Posted today",String(today.length),today.length?[...new Set(today.map(v=>v.pageName))].join(", "):"nothing yet","",.08)}
       ${statCard("Best · 48h",best?kf(best.views):"—",best?esc(best.pageName+" · "+(best.title||"").slice(0,22)):"no recent posts","",.12)}
       ${statCard("Pages",String(P.length),autoN?`${autoN} automated`:"none automated yet","",.16)}
@@ -1921,7 +1921,7 @@ function fbPage(id){
   $("#page").innerHTML=`
     <div class="stats">
       ${statCard("Followers",kf(p.followers),pf!==undefined?trendEl(p.followers,pf)+` vs ${prev.key}`:"tracking starts today","",0)}
-      ${statCard(`Views · last ${p.count}`,kf(p.views),"newest videos and Reels","",.04)}
+      ${statCard("Workflow views",kf(p.views),`${nf(p.count)} posted by the workflow`,"",.04)}
       ${statCard("Avg per video",p.avg===null?"—":kf(p.avg),`${nf(V.filter(v=>v.reel).length)} Reels · ${nf(V.filter(v=>!v.reel).length)} videos`,"",.08)}
       ${statCard("Best video",best?kf(best.views):"—",best?esc((best.title||"").slice(0,26)):"no videos","",.12)}
       ${statCard("Last post",last?ago(last.published):"—",last?esc((last.title||"").slice(0,26)):"","",.16)}
@@ -1934,7 +1934,7 @@ function fbPage(id){
         ${a.last?`<br>Last automated post: <b>${ago(a.last.at.endsWith("Z")?a.last.at:a.last.at+"Z")}</b> (${esc(a.last.status||"posted")}).`:"<br>No automated post yet."}</div>
       ${fbMiss(p)}${schedHTML({slots:a.slots})}</div>`:""}
     ${p.error?`<div class="alert e">Videos could not be read: ${esc(p.error)}</div>`:""}
-    <div class="h">Videos <span class="n">${nf(V.length)} newest</span>
+    <div class="h">Videos <span class="n">${nf(V.length)} posted by the workflow</span>
       <a class="tiny" style="margin-left:auto;color:var(--accent)" href="${esc(p.link)}" target="_blank" rel="noopener">Open on Facebook ↗</a></div>
     <div style="margin-bottom:12px"><div class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
