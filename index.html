@@ -454,6 +454,14 @@ code{background:#0a0d13;border:1px solid var(--line2);border-radius:5px;padding:
   .tbar .kbd{display:none}
   .tbar .btn{flex-shrink:0}
 }
+/* platform switch (YouTube | Facebook) */
+.plat{flex-shrink:0}
+.plat button{display:inline-flex;align-items:center;gap:6px}
+.plat button .pd{width:7px;height:7px;border-radius:99px;background:#ff3d3d}
+.plat button[data-p="fb"] .pd{background:#1877f2}
+.tag.fbreel{background:rgba(24,119,242,.16);color:#6fa8ff;margin-right:5px}
+.tag.fbauto{background:rgba(47,158,104,.18);color:#5fd39a;margin-right:5px}
+@media(max-width:640px){.plat button{padding:6px 9px}.plat .pl{display:none}.plat button::after{content:attr(data-s);font-size:12px}}
 </style>
 </head>
 <body>
@@ -483,6 +491,9 @@ code{background:#0a0d13;border:1px solid var(--line2);border-radius:5px;padding:
       <button class="btn hamb" id="hamb" aria-label="Menu">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
       </button>
+      <div class="seg plat" id="plat">
+        <button data-p="yt" data-s="YT" class="on"><span class="pd"></span><span class="pl">YouTube</span></button>
+        <button data-p="fb" data-s="FB"><span class="pd"></span><span class="pl">Facebook</span></button></div>
       <div class="crumb" id="crumb">Overview</div>
       <span class="grow"></span>
       <button class="btn" id="cmd" title="Ctrl+K">
@@ -1234,10 +1245,10 @@ function missHTML(c){
    A deployed fix is worthless if the page never re-runs. The build stamps its id here
    and publishes the same id in version.json; when the app returns to the foreground it
    compares the two and reloads once if the deploy moved on. */
-const BUILD_ID="8a6e49ad6f7b";
+const BUILD_ID="cd817955fb24";
 let updateChecking=false;
 async function checkForUpdate(){
-  if(!SERVED||BUILD_ID==="8a6e49ad6f7b"||updateChecking) return;
+  if(!SERVED||BUILD_ID==="cd817955fb24"||updateChecking) return;
   updateChecking=true;
   try{
     const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});
@@ -1710,15 +1721,312 @@ function searchPage(){
   inp.focus();
 }
 
+/* ══ Facebook (owner 2026-12-13) ══
+   A second platform beside YouTube. A scheduled workflow (scripts/sync_fb.py in the
+   portal repo) reads every Facebook page the owner's token manages, with its newest
+   videos/Reels and their stats plus the automation details, and publishes fb.enc —
+   AES-GCM encrypted with the same key as channels.enc. No Facebook token ever reaches
+   this page. Routes: #/fb (overview) · #/fb/pages · #/fb/search · #/fb/<page id>. */
+const FB_HIST_KEY="fb_dash_history_v1", PLAT_KEY="md_platform";
+let FB={pages:[],videos:[],at:null,updated:null,err:null,loading:null};
+const isFbRoute=r=>r==="fb"||r.startsWith("fb/");
+const fbEncUrl=()=>location.port==="8756"
+  ?"https://zahraishandsome-svg.github.io/channel-portal/fb.enc":"fb.enc";
+const fbReadHist=()=>{try{const h=JSON.parse(localStorage.getItem(FB_HIST_KEY));return h?.days?h:{days:{}};}catch{return{days:{}}}};
+function fbWriteHist(){
+  const h=fbReadHist(), k=dayKey(Date.now());
+  const day={pages:{},videos:{}};
+  FB.pages.forEach(p=>{day.pages[p.id]={followers:p.followers};});
+  FB.videos.forEach(v=>{if(v.views!==null&&v.views!==undefined)day.videos[v.id]=v.views;});
+  h.days[k]=day;
+  const keep=Object.keys(h.days).sort().slice(-HIST_DAYS);
+  h.days=Object.fromEntries(keep.map(d=>[d,h.days[d]]));
+  try{localStorage.setItem(FB_HIST_KEY,JSON.stringify(h))}catch{}
+  return h;
+}
+function fbPrev(h){const t=dayKey(Date.now()),k=Object.keys(h.days).filter(x=>x<t).sort();
+  return k.length?{key:k[k.length-1],...h.days[k[k.length-1]]}:null;}
+
+async function fbLoad(force){
+  if(FB.loading) return FB.loading;
+  if(FB.at&&!force) return;
+  FB.loading=(async()=>{
+    beat("busy","loading Facebook");
+    try{
+      const cfg=JSON.parse(localStorage.getItem("yt_portal_config")||"null");
+      const b64=cfg?.encKey;
+      if(!b64) throw new Error("Setup link missing — open Settings and paste your setup link once.");
+      const r=await fetch(fbEncUrl()+"?t="+Date.now());
+      if(!r.ok) throw new Error(r.status===404?"Facebook data is not published yet — it appears within 30 minutes.":"fb.enc "+r.status);
+      const env=await r.json();
+      const raw=s=>Uint8Array.from(atob(s),ch=>ch.charCodeAt(0));
+      const key=await crypto.subtle.importKey("raw",raw(b64.replace(/-/g,"+").replace(/_/g,"/")),"AES-GCM",false,["decrypt"]);
+      const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:raw(env.nonce)},key,raw(env.data));
+      const d=JSON.parse(new TextDecoder().decode(plain));
+      const now=Date.now();
+      const pages=(d.pages||[]).map(p=>{
+        const vids=(p.videos||[]).map(v=>{
+          const days=Math.max(.04,(now-new Date(v.published))/864e5);
+          const eng=v.views?((v.likes||0)+(v.comments||0))/v.views*100:null;
+          return {...v,page:p.id,pageName:p.name,channel:p.name,
+                  perDay:v.views!==null&&v.views!==undefined?Math.round(v.views/days):null,
+                  eng,isNew:days<1};
+        });
+        const withViews=vids.filter(v=>v.views!==null&&v.views!==undefined);
+        const views=withViews.reduce((a,v)=>a+v.views,0);
+        return {...p,videos:vids,views,count:vids.length,
+                avg:withViews.length?Math.round(views/withViews.length):null};
+      });
+      FB={pages,videos:pages.flatMap(p=>p.videos),at:new Date(),updated:d.updated||env.updated,err:null,loading:null};
+      fbWriteHist();
+      beat("ok","Facebook · "+pages.length+" pages");
+    }catch(e){
+      FB.err=e.message||String(e); FB.loading=null;
+      beat("err","Facebook failed");
+    }
+    FB.loading=null;
+  })();
+  return FB.loading;
+}
+
+function fbAutoLine(p){
+  const a=p.auto; if(!a) return "";
+  const what=a.filter==="comedy_skit"?"comedy skits":"videos";
+  return `<div class="note" style="margin:10px 0 0">Auto: ${a.per_day}/day ${what} from
+    <b>${esc(a.tiktok)}</b> · ${nf(a.total)} posted by automation</div>`;
+}
+function fbMiss(p){
+  const a=p.auto; if(!a) return "";
+  return missHTML({slots:a.slots,today:{expected:a.per_day,uploaded:a.today,issues:[]}});
+}
+function fbCard(p,prev,top,i){
+  const dl=(i*.035).toFixed(2);
+  const pf=prev?.pages?.[p.id]?.followers;
+  let badge="";
+  if(p.auto) badge='<span class="badge b-new">AUTO</span>';
+  else if(p.id===top) badge='<span class="badge b-top">TOP</span>';
+  return `<div class="ch" data-fb="${esc(p.id)}" style="animation-delay:${dl}s">
+    <div class="ch-top">
+      ${p.avatar?`<img class="ch-av" src="${esc(p.avatar)}" alt="" loading="lazy">`:`<span class="ch-av"></span>`}
+      <div class="ch-id"><div class="ch-nm">${esc(p.name)}</div>
+        <div class="ch-hd">${p.auto?esc(p.auto.tiktok)+" → Facebook":"Facebook page"}</div></div>${badge}</div>
+    <div class="mets">
+      <div class="met"><div class="k">Followers</div>
+        <div class="v">${kf(p.followers)}${pf!==undefined?trendEl(p.followers,pf):""}</div></div>
+      <div class="met"><div class="k">Views · last ${p.count}</div><div class="v">${kf(p.views)}</div></div>
+      <div class="met"><div class="k">Videos</div><div class="v">${nf(p.count)}</div></div>
+      <div class="met"><div class="k">Avg per video</div><div class="v">${p.avg===null?"—":kf(p.avg)}</div></div>
+    </div>
+    ${p.error?`<div class="miss"><div><b>Videos could not be read</b><span class="why">&nbsp;— ${esc(p.error)}</span></div></div>`:""}
+    ${fbMiss(p)}
+    ${p.auto?schedHTML({slots:p.auto.slots}):""}
+    ${fbAutoLine(p)}
+    <div class="ch-foot"><span class="tiny"><span class="pip ${p.auto?"g":""}" ${p.auto?"":'style="background:var(--faint)"'}></span>
+      ${p.auto?"automated":"manual"}</span><span class="tiny">Open →</span></div></div>`;
+}
+function fbTable(rows,prev,maxPD,best,showPage){
+  const cols=[...(showPage?[["pageName","Page",""]]:[]),["title","Video",""],["published","Age",""],
+    ["views","Views","n"],["perDay","Views / day","n"],["d24","24h","n"],["eng","Eng.","n"],
+    ["likes","Likes","n"],["comments","Comments","n"]];
+  return `<div class="tbl"><div class="tscroll"><table><thead><tr>
+    ${cols.map(([k,t,cl])=>`<th data-k="${k}" class="${cl} ${SORT.k===k?"on "+(SORT.dir===-1?"desc":"asc"):""}">${t}<i class="ar"></i></th>`).join("")}
+  </tr></thead><tbody>
+    ${rows.length?rows.map(v=>`<tr class="${v.isNew?"hot":""}">
+      ${showPage?`<td><span class="chip">${esc(v.pageName)}</span></td>`:""}
+      <td><a class="vcell" href="${esc(v.url)}" target="_blank" rel="noopener">
+        ${v.thumb?`<img class="thumb" src="${esc(v.thumb)}" alt="" loading="lazy">`:`<span class="thumb"></span>`}
+        <span class="vmeta"><span class="vtitle">${best&&v.id===best.id?'★ ':''}${v.title?esc(v.title):`<span style="color:var(--faint)">${v.reel?"Reel":"Video"} · ${new Date(v.published).toLocaleDateString([], {day:"numeric",month:"short"})}</span>`}</span>
+        <span class="vsub">${v.isNew?'<span class="tag">NEW</span>':""}${v.reel?'<span class="tag fbreel">REEL</span>':""}${v.auto?'<span class="tag fbauto">AUTO</span>':""}${kf(v.views)} views <span style="opacity:.45">&middot;</span> ${kf(v.likes)} ${v.likes===1?"like":"likes"}</span></span></a></td>
+      <td style="color:var(--faint);white-space:nowrap">${ago(v.published)}</td>
+      <td class="n"><b>${nf(v.views)}</b></td>
+      <td class="n">${nf(v.perDay)}${v.perDay?`<div class="meter"><i style="width:${Math.max(3,v.perDay/maxPD*100)}%"></i></div>`:""}</td>
+      <td class="n">${trendEl(v.views,prev?.videos?.[v.id])}</td>
+      <td class="n">${v.eng===null?"—":v.eng.toFixed(1)+"%"}</td>
+      <td class="n">${nf(v.likes)}</td><td class="n">${nf(v.comments)}</td></tr>`).join("")
+    :`<tr><td colspan="${cols.length}"><div class="blank"><div class="bi">⌕</div>Nothing matches this filter.</div></td></tr>`}
+  </tbody></table></div></div>`;
+}
+function fbSort(rows,prev){
+  const val=v=>SORT.k==="d24"?(()=>{const b=prev?.videos?.[v.id];
+    return (b===undefined||v.views===null)?-1:v.views-b;})():v[SORT.k];
+  return rows.sort((a,b)=>{const A=val(a),B=val(b);
+    return (typeof A==="string"||typeof B==="string")?cmpv(String(A),String(B))*SORT.dir:cmpv(A??-1,B??-1)*SORT.dir;});
+}
+let FB_FILTER=null;
+function fbFoot(){
+  return [`Data from Facebook, refreshed every 30 minutes${FB.updated?` — last at <b>${new Date(FB.updated).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</b>`:""}.`,
+    `<b>Views / day</b> = lifetime views ÷ days since posting. <b>24h</b> fills in from the second day you open this.`,
+    `Each page shows its newest ${100} videos and Reels.`].join("<br>");
+}
+function fbGate(){
+  if(FB.err){ $("#page").innerHTML=`<div class="alert e" style="max-width:640px"><b>Facebook data unavailable.</b><br>${esc(FB.err)}</div>`; return true; }
+  if(!FB.at){ $("#page").innerHTML=`<div class="empty">Facebook data load ho raha hai…</div>`; return true; }
+  return false;
+}
+function fbOverview(){
+  $("#crumb").innerHTML=`Facebook <span class="dim">· ${FB.pages.length} pages</span>`;
+  if(fbGate()) return;
+  const hist=fbReadHist(), prev=fbPrev(hist);
+  const P=FB.pages, V=FB.videos;
+  const tF=P.reduce((a,p)=>a+(p.followers||0),0);
+  const pF=prev?P.reduce((a,p)=>a+(prev.pages?.[p.id]?.followers??p.followers??0),0):null;
+  const tV=P.reduce((a,p)=>a+p.views,0);
+  const today=V.filter(v=>ageD(v.published)<1);
+  const best=[...V.filter(v=>v.views!==null&&ageD(v.published)<2)].sort((a,b)=>b.views-a.views)[0];
+  const ranked=[...P].sort((a,b)=>(b.followers||0)-(a.followers||0));
+  const top=ranked[0]?.id;
+  const autoN=P.filter(p=>p.auto).length;
+  const maxPD=Math.max(1,...V.map(v=>v.perDay||0));
+  const newest=P.flatMap(p=>[...p.videos].sort((a,b)=>cmpv(b.published,a.published)).slice(0,PER_CHANNEL));
+  let rows=newest.filter(v=>(!FILTER_FB()||v.page===FB_FILTER)&&(!Q||(v.title||"").toLowerCase().includes(Q)));
+  rows=fbSort(rows,prev);
+  $("#page").innerHTML=`
+    <div class="stats">
+      ${statCard("Total followers",kf(tF),pF!==null?trendEl(tF,pF)+` vs ${prev.key}`:"tracking starts today","",0)}
+      ${statCard("Views · recent posts",kf(tV),`newest ${100} per page`,"",.04)}
+      ${statCard("Posted today",String(today.length),today.length?[...new Set(today.map(v=>v.pageName))].join(", "):"nothing yet","",.08)}
+      ${statCard("Best · 48h",best?kf(best.views):"—",best?esc(best.pageName+" · "+(best.title||"").slice(0,22)):"no recent posts","",.12)}
+      ${statCard("Pages",String(P.length),autoN?`${autoN} automated`:"none automated yet","",.16)}
+    </div>
+    <div class="h">Pages <span class="n">ranked by followers</span></div>
+    <div class="cards">${ranked.map((p,i)=>fbCard(p,prev,top,i)).join("")}</div>
+    <div class="h">Recent posts <span class="n">newest first · ${PER_CHANNEL} per page</span></div>
+    <div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+      <div class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+        <input type="search" id="q" placeholder="Search captions…" value="${esc(Q)}"></div>
+      <div class="seg" id="fbseg"><button class="${!FB_FILTER?"on":""}" data-p="">All</button>
+        ${ranked.filter(p=>p.count).map(p=>`<button class="${FB_FILTER===p.id?"on":""}" data-p="${esc(p.id)}">${esc(p.name.split(" ")[0])}</button>`).join("")}</div>
+    </div>
+    ${fbTable(rows,prev,maxPD,best,true)}
+    <div class="note">${fbFoot()}</div>`;
+  wireCommon(fbOverview);
+  $("#fbseg").querySelectorAll("button").forEach(b=>b.onclick=()=>{FB_FILTER=b.dataset.p||null;fbOverview();});
+  $$(".ch[data-fb]").forEach(el=>el.onclick=()=>location.hash="#/fb/"+el.dataset.fb);
+  tickSchedules();
+}
+const FILTER_FB=()=>FB_FILTER&&FB.pages.some(p=>p.id===FB_FILTER);
+function fbPage(id){
+  const p=FB.pages.find(x=>x.id===id);
+  if(!p){location.hash="#/fb";return;}
+  $("#crumb").innerHTML=`<a href="#/fb" style="color:var(--faint)">Facebook</a> <span class="dim">/</span> ${esc(p.name)}`;
+  const hist=fbReadHist(), prev=fbPrev(hist);
+  const pf=prev?.pages?.[p.id]?.followers;
+  const V=p.videos, maxPD=Math.max(1,...V.map(v=>v.perDay||0));
+  const best=[...V.filter(v=>v.views!==null)].sort((a,b)=>b.views-a.views)[0];
+  const last=[...V].sort((a,b)=>cmpv(b.published,a.published))[0];
+  let rows=V.filter(v=>!Q||(v.title||"").toLowerCase().includes(Q));
+  rows=fbSort(rows,prev);
+  const a=p.auto;
+  $("#page").innerHTML=`
+    <div class="stats">
+      ${statCard("Followers",kf(p.followers),pf!==undefined?trendEl(p.followers,pf)+` vs ${prev.key}`:"tracking starts today","",0)}
+      ${statCard(`Views · last ${p.count}`,kf(p.views),"newest videos and Reels","",.04)}
+      ${statCard("Avg per video",p.avg===null?"—":kf(p.avg),`${nf(V.filter(v=>v.reel).length)} Reels · ${nf(V.filter(v=>!v.reel).length)} videos`,"",.08)}
+      ${statCard("Best video",best?kf(best.views):"—",best?esc((best.title||"").slice(0,26)):"no videos","",.12)}
+      ${statCard("Last post",last?ago(last.published):"—",last?esc((last.title||"").slice(0,26)):"","",.16)}
+    </div>
+    ${a?`<div class="tbl" style="padding:16px 18px;margin-bottom:18px">
+      <div class="h" style="margin:0 0 6px">Automation</div>
+      <div class="note" style="margin:0">Daily <b>${a.per_day}</b> ${a.filter==="comedy_skit"?"comedy skit":"video"} from
+        <b>${esc(a.tiktok)}</b>, posted as it is (Reel up to 90 s, longer as a page video).
+        ${nf(a.total)} posted so far${a.judged&&a.judged[0]?` · ${nf(a.judged[0])} TikToks checked, ${nf(a.judged[1]||0)} were skits`:""}.
+        ${a.last?`<br>Last automated post: <b>${ago(a.last.at.endsWith("Z")?a.last.at:a.last.at+"Z")}</b> (${esc(a.last.status||"posted")}).`:"<br>No automated post yet."}</div>
+      ${fbMiss(p)}${schedHTML({slots:a.slots})}</div>`:""}
+    ${p.error?`<div class="alert e">Videos could not be read: ${esc(p.error)}</div>`:""}
+    <div class="h">Videos <span class="n">${nf(V.length)} newest</span>
+      <a class="tiny" style="margin-left:auto;color:var(--accent)" href="${esc(p.link)}" target="_blank" rel="noopener">Open on Facebook ↗</a></div>
+    <div style="margin-bottom:12px"><div class="srch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
+        <input type="search" id="q" placeholder="Search captions…" value="${esc(Q)}"></div></div>
+    ${fbTable(rows,prev,maxPD,best,false)}
+    <div class="note">${fbFoot()}</div>`;
+  wireCommon(()=>fbPage(id));
+  tickSchedules();
+}
+function fbRowHTML(p){
+  return `<button class="ch-row" data-fb="${esc(p.id)}">
+    ${p.avatar?`<img class="ch-av" src="${esc(p.avatar)}" alt="" loading="lazy">`:`<span class="ch-av"></span>`}
+    <span class="ch-txt"><span class="ch-nm">${esc(p.name)}</span>
+      <span class="ch-sub">${kf(p.followers)} followers · ${kf(p.views)} views${p.auto?" · auto":""}</span></span>
+    <span class="pip ${p.auto?"g":""}" ${p.auto?"":'style="background:var(--faint)"'}></span></button>`;
+}
+function fbPagesList(){
+  $("#crumb").innerHTML=`Pages <span class="dim">· ${FB.pages.length}</span>`;
+  if(fbGate()) return;
+  $("#page").innerHTML=`<div class="cards">${[...FB.pages].sort((a,b)=>(b.followers||0)-(a.followers||0)).map(fbRowHTML).join("")}</div>`;
+  $$("#page .ch-row").forEach(el=>el.onclick=()=>{location.hash="#/fb/"+el.dataset.fb;});
+}
+function fbSearch(){
+  $("#crumb").textContent="Search";
+  if(fbGate()) return;
+  $("#page").innerHTML=`<input id="schIn" class="in" type="search" placeholder="Page dhoondein…"
+      autocomplete="off" autocapitalize="off" spellcheck="false"><div id="schOut" class="cards" style="margin-top:14px"></div>`;
+  const out=$("#schOut"), inp=$("#schIn");
+  const draw=q=>{const hits=FB.pages.filter(p=>(p.name||"").toLowerCase().includes(q)||(p.auto?.tiktok||"").toLowerCase().includes(q));
+    out.innerHTML=hits.length?hits.map(fbRowHTML).join(""):`<div class="empty">Kuch nahi mila</div>`;
+    $$("#schOut .ch-row").forEach(el=>el.onclick=()=>{location.hash="#/fb/"+el.dataset.fb;});};
+  draw(""); inp.oninput=()=>draw(inp.value.trim().toLowerCase()); inp.focus();
+}
+function fbSidebar(){
+  const cur=route();
+  $("#sbSub").textContent=`${FB.pages.length} pages`;
+  const ranked=[...FB.pages].sort((a,b)=>(b.followers||0)-(a.followers||0));
+  $("#sbScroll").innerHTML=`
+    <div class="nav ${cur==="fb"?"on":""}" data-go="fb">
+      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/>
+        <rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+      <span class="nm">Overview</span></div>
+    <div class="sb-lbl">Pages</div>
+    ${ranked.map(p=>`<div class="nav ${cur==="fb/"+p.id?"on":""}" data-go="fb/${esc(p.id)}">
+        ${p.avatar?`<img class="av" src="${esc(p.avatar)}" alt="" loading="lazy">`:`<span class="av"></span>`}
+        <span class="nm">${esc(p.name)}</span><span class="mini">${kf(p.followers)}</span>
+        <span class="pip ${p.auto?"g":"a"}" ${p.auto?"":'style="background:var(--faint)"'}></span></div>`).join("")}`;
+  $$("#sbScroll .nav").forEach(el=>el.onclick=()=>{location.hash="#/"+el.dataset.go;closeSb();});
+}
+function platSwitch(){
+  const fb=isFbRoute(route());
+  $$("#plat button").forEach(b=>b.classList.toggle("on",(b.dataset.p==="fb")===fb));
+  document.body.classList.toggle("is-fb",fb);
+  const lb=$('#tabbar .tab[data-tab="channels"] span'); if(lb) lb.textContent=fb?"Pages":"Channels";
+  try{localStorage.setItem(PLAT_KEY,fb?"fb":"yt")}catch{}
+}
+async function fbRender(r){
+  fbSidebar(); tabs(); platSwitch();
+  const draw=()=>{
+    const rr=route(); if(!isFbRoute(rr)) return;
+    fbSidebar();
+    if(rr==="fb/pages") fbPagesList();
+    else if(rr==="fb/search") fbSearch();
+    else if(rr.startsWith("fb/")) { if(FB.at) fbPage(rr.slice(3)); else fbGate(); }
+    else fbOverview();
+  };
+  draw();
+  if(!FB.at&&!FB.err){ await fbLoad(); draw(); }
+}
+$$("#plat button").forEach(b=>b.onclick=()=>{
+  const fb=b.dataset.p==="fb";
+  if(fb===isFbRoute(route())) return;
+  Q=""; location.hash=fb?"#/fb":"";
+});
+if(!location.hash && localStorage.getItem(PLAT_KEY)==="fb") history.replaceState(null,"","#/fb");
+
 /* ══ tab bar ══ */
 function tabs(){
   const r=route();
+  if(isFbRoute(r)){
+    const cur=r==="fb"?"":r==="fb/search"?"search":"channels";
+    $$("#tabbar .tab").forEach(b=>b.classList.toggle("on",b.dataset.tab===cur));
+    return;
+  }
   const cur = r==="channels"||r==="search"||r==="setup" ? r
             : (r ? "channels" : "");   /* a channel page belongs under Channels */
   $$("#tabbar .tab").forEach(b=>b.classList.toggle("on",b.dataset.tab===cur));
 }
 $$("#tabbar .tab").forEach(b=>b.onclick=()=>{
-  const to=b.dataset.tab;
+  let to=b.dataset.tab;
+  if(isFbRoute(route())&&to!=="setup") to={"":"fb",channels:"fb/pages",search:"fb/search"}[to];
   if(route()===to) scrollTo({top:0,behavior:"smooth"});
   location.hash=to?"#/"+to:"";
 });
@@ -1740,33 +2048,46 @@ $$("#tabbar .tab").forEach(b=>b.onclick=()=>{
     pulling=false;
     if(dist>=110){
       el.classList.add("spin"); el.style.transform="translateY(6px)";
-      Promise.resolve(load()).finally(()=>{
+      Promise.resolve(refreshAny()).finally(()=>{
         el.classList.remove("spin"); el.style.transform="translateY(-60px)"; });
     } else el.style.transform="translateY(-60px)";
     y0=null; dist=0;
   },{passive:true});
 })();
 
+let FB_DRAWN=null;
 function render(){
-  sidebar(); tabs();
   const r=route();
+  platSwitch();
+  if(isFbRoute(r)){
+    /* YouTube's background refresh must not repaint the Facebook screen */
+    if(FB_DRAWN!==r||!FB.at){ FB_DRAWN=r; fbRender(r); }
+    return;
+  }
+  FB_DRAWN=null;
+  sidebar(); tabs();
   if(r==="setup"){overview();openSetup(null);return;}
   if(r==="channels"){channelsPage();return;}
   if(r==="search"){searchPage();return;}
   if(r&&ST.channels.some(c=>c.label===r))channelPage(r); else overview();
 }
-addEventListener("hashchange",()=>{Q="";render();scrollTo({top:0});});
+addEventListener("hashchange",()=>{Q="";FB_DRAWN=null;render();scrollTo({top:0});});
 addEventListener("scroll",()=>$("#tbar").classList.toggle("stuck",scrollY>4),{passive:true});
 addEventListener("keydown",e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();palette();}
   else if(e.key==="Escape")closeModal();
-  else if(e.key==="r"&&!e.ctrlKey&&!e.metaKey&&!/input|textarea/i.test(document.activeElement.tagName))load();});
+  else if(e.key==="r"&&!e.ctrlKey&&!e.metaKey&&!/input|textarea/i.test(document.activeElement.tagName))refreshAny();});
 $("#hamb").onclick=()=>{$("#sb").classList.toggle("open");$("#scrim2").classList.toggle("on");};
 $("#scrim2").onclick=closeSb;
 $("#cmd").onclick=palette;
 $("#setup").onclick=()=>openSetup(null);
-$("#refresh").onclick=load;
+function refreshAny(){
+  if(isFbRoute(route())) return fbLoad(true).then(()=>{FB_DRAWN=null;render();});
+  return load();
+}
+$("#refresh").onclick=refreshAny;
 tabs();
+if(isFbRoute(route())) render();
 load();
 if(MODE==="hosted"&&"serviceWorker" in navigator)
   addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));

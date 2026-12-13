@@ -44,14 +44,23 @@ jobs:
           ENC_KEY: ${{ secrets.PORTAL_ENC_KEY }}
         run: python scripts/sync.py
 
+      - name: Facebook pages (owner 2026-12-13)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.AUTOMATION_TOKEN }}
+          ENC_KEY: ${{ secrets.PORTAL_ENC_KEY }}
+          FB_USER_TOKEN: ${{ secrets.FB_USER_TOKEN }}
+        run: python scripts/sync_fb.py
+
       - name: Commit if changed
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          if git diff --quiet -- channels.enc status.json; then
+          git add -N fb.enc 2>/dev/null || true
+          if git diff --quiet -- channels.enc status.json fb.enc; then
             echo "nothing changed"
           else
-            git add channels.enc status.json
+            git add channels.enc status.json fb.enc 2>/dev/null || git add channels.enc status.json
             git commit -m "chore: sync channels and status [skip ci]"
             git push
           fi
