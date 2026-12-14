@@ -1262,10 +1262,10 @@ function missHTML(c){
    A deployed fix is worthless if the page never re-runs. The build stamps its id here
    and publishes the same id in version.json; when the app returns to the foreground it
    compares the two and reloads once if the deploy moved on. */
-const BUILD_ID="71ea99017a34";
+const BUILD_ID="a172559b852a";
 let updateChecking=false;
 async function checkForUpdate(){
-  if(!SERVED||BUILD_ID==="71ea99017a34"||updateChecking) return;
+  if(!SERVED||BUILD_ID.startsWith("__")||updateChecking) return;   /* unbuilt source: no self-update */
   updateChecking=true;
   try{
     const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});

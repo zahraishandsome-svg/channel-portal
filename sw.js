@@ -1,7 +1,7 @@
 // Caches only the app shell so the portal opens instantly and still shows its
 // interface with no connection. Stats are never cached â€” they must always be
 // live, so every API call goes straight to the network.
-const SHELL = "shell-v19";
+const SHELL = "shell-v20";
 const FILES = ["./", "index.html", "manifest.webmanifest",
                "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
@@ -25,7 +25,7 @@ self.addEventListener("fetch", e => {
 
   // network-first for the shell so a new deploy is picked up straight away
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, {cache: "no-store"})   // skip the 10-min HTTP cache so a deploy shows at once
       .then(r => {
         const copy = r.clone();
         caches.open(SHELL).then(c => c.put(e.request, copy)).catch(() => {});
