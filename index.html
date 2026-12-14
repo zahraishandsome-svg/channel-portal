@@ -92,6 +92,9 @@ button,input{font-family:inherit}
 .tbrand{display:none;align-items:center;gap:9px;flex-shrink:0}
 .tbrand .mark{width:32px;height:32px;border-radius:10px}
 .tbrand .mark img{width:32px;height:32px}
+.tbrand .twbox{display:flex;flex-direction:column;gap:3px;min-width:0}
+.tbrand .tplat{font-size:11.5px;font-weight:700;letter-spacing:.3px;color:var(--muted,#9aa3b2);display:flex;align-items:center;gap:5px;line-height:1}
+.tbrand .tplat i{width:7px;height:7px;border-radius:50%;display:inline-block}
 .tbrand .tw{font-size:21px;font-weight:800;letter-spacing:-.6px;line-height:1;
   background:linear-gradient(120deg,#FF8A00,#E5266E);-webkit-background-clip:text;background-clip:text;color:transparent}
 @media(max-width:1000px){.tbrand{display:flex}.tbar .crumb{display:none}}
@@ -1262,7 +1265,7 @@ function missHTML(c){
    A deployed fix is worthless if the page never re-runs. The build stamps its id here
    and publishes the same id in version.json; when the app returns to the foreground it
    compares the two and reloads once if the deploy moved on. */
-const BUILD_ID="05723e3d0f2b";
+const BUILD_ID="887329c06df0";
 let updateChecking=false;
 async function checkForUpdate(force){
   if(!SERVED||BUILD_ID.startsWith("__")||updateChecking) return;   /* unbuilt source: no self-update */
@@ -2051,8 +2054,14 @@ function wirePlatBtn(el){
   };
 }
 const PSW='<span class="psw"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h14l-4-4"/><path d="M20 15H6l4 4"/></svg></span>';
+function setHeadPlat(fb){   /* header label under the logo: which app is open */
+  const tp=$("#tplat"); if(!tp) return;
+  const pl=PLATFORMS.find(x=>x.id===(fb?"fb":"yt"));
+  tp.innerHTML='<i style="background:'+pl.bg+'"></i>'+pl.name;
+}
 function platSwitch(){
   const fb=isFbRoute(route());
+  setHeadPlat(fb);
   const pl=PLATFORMS.find(x=>x.id===(fb?"fb":"yt"));
   $$(".platbtn").forEach(b=>{const a=b.querySelector(".pav"); a.style.background=pl.bg; a.innerHTML=pl.icon+PSW;
     b.querySelector(".pl").textContent=pl.name;});
@@ -2182,7 +2191,8 @@ async function syncNow(){
 }
 $("#refresh").onclick=syncNow;
 { const m=document.querySelector(".brand .mark"), b=$("#tbrand");   // mobile header brand
-  if(m&&b) b.innerHTML=m.outerHTML+'<span class="tw">Twyce</span>'; }
+  if(m&&b){ b.innerHTML=m.outerHTML+'<div class="twbox"><span class="tw">Twyce</span><span class="tplat" id="tplat"></span></div>';
+    setHeadPlat(isFbRoute(route())); } }
 tabs();
 if(isFbRoute(route())) render();
 load();
