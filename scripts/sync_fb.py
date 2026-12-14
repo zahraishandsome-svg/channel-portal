@@ -157,7 +157,7 @@ if not pages:
 updated = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 key = base64.urlsafe_b64decode(ENC_KEY + "=" * (-len(ENC_KEY) % 4))
 nonce = os.urandom(12)
-blob = AESGCM(key).encrypt(nonce, json.dumps({"pages": pages, "updated": updated}).encode(), None)
+blob = AESGCM(key).encrypt(nonce, json.dumps({"pages": pages, "updated": updated, "sync_token": os.environ.get("SYNC_DISPATCH_TOKEN") or None}).encode(), None)
 Path("fb.enc").write_text(json.dumps({"v": 1, "nonce": base64.b64encode(nonce).decode(),
                                       "data": base64.b64encode(blob).decode(),
                                       "count": len(pages), "updated": updated}, indent=1), encoding="utf-8")
