@@ -518,9 +518,9 @@ code{background:#0a0d13;border:1px solid var(--line2);border-radius:5px;padding:
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>
         <span class="kbd">Ctrl K</span></button>
       <button class="btn" id="setup">API</button>
-      <button class="btn pri" id="refresh">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 11-3-6.7M21 3v6h-6"/></svg>
-        Refresh</button>
+      <button class="btn pri" id="refresh" title="Sync: fetch the latest views and stats now">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12a8 8 0 0113.7-5.6L20 8.7M20 4v4.7h-4.7"/><path d="M20 12a8 8 0 01-13.7 5.6L4 15.3M4 20v-4.7h4.7"/></svg>
+        <span id="syncTxt">Sync</span></button>
     </div>
     <div class="page" id="page"></div>
   </div>
@@ -1260,10 +1260,10 @@ function missHTML(c){
    A deployed fix is worthless if the page never re-runs. The build stamps its id here
    and publishes the same id in version.json; when the app returns to the foreground it
    compares the two and reloads once if the deploy moved on. */
-const BUILD_ID="5cf73ad2a21d";
+const BUILD_ID="dd21512cfe3d";
 let updateChecking=false;
 async function checkForUpdate(){
-  if(!SERVED||BUILD_ID==="5cf73ad2a21d"||updateChecking) return;
+  if(!SERVED||BUILD_ID==="dd21512cfe3d"||updateChecking) return;
   updateChecking=true;
   try{
     const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});
@@ -1792,7 +1792,7 @@ async function fbLoad(force){
         return {...p,videos:vids,views,count:vids.length,
                 avg:withViews.length?Math.round(views/withViews.length):null};
       });
-      FB={pages,videos:pages.flatMap(p=>p.videos),at:new Date(),updated:d.updated||env.updated,err:null,loading:null};
+      FB={pages,videos:pages.flatMap(p=>p.videos),at:new Date(),updated:d.updated||env.updated,err:null,loading:null,syncToken:d.sync_token||null};
       fbWriteHist();
       beat("ok","Facebook · "+pages.length+" pages");
     }catch(e){
@@ -1869,7 +1869,7 @@ function fbSort(rows,prev){
 }
 let FB_FILTER=null;
 function fbFoot(){
-  return [`Data from Facebook, refreshed every 30 minutes${FB.updated?` — last at <b>${new Date(FB.updated).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</b>`:""}.`,
+  return [`Data from Facebook, synced every 10 minutes (press Sync for now)${FB.updated?` — last at <b>${new Date(FB.updated).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</b>`:""}.`,
     `<b>Views / day</b> = lifetime views ÷ days since posting. <b>24h</b> fills in from the second day you open this.`,
     `Only videos posted by the workflow are shown; the page's older videos are left out.`].join("<br>");
 }
@@ -2069,8 +2069,10 @@ async function fbRender(r){
   draw();
   if(!FB.at&&!FB.err){ await fbLoad(); draw(); }
 }
+/* open the app on the platform used last time (read it BEFORE platSwitch() saves the current one) */
+{ const last=localStorage.getItem(PLAT_KEY), h=location.hash;
+  if(last==="fb" && (!h||h==="#"||h==="#/")) history.replaceState(null,"","#/fb"); }
 wirePlatBtn($("#platTab")); wirePlatBtn($("#platSb")); platSwitch();
-if(!location.hash && localStorage.getItem(PLAT_KEY)==="fb") history.replaceState(null,"","#/fb");
 
 /* ══ tab bar ══ */
 function tabs(){
@@ -2145,7 +2147,34 @@ function refreshAny(){
   if(isFbRoute(route())) return fbLoad(true).then(()=>{FB_DRAWN=null;render();});
   return load();
 }
-$("#refresh").onclick=refreshAny;
+/* Sync button: ask the cloud to fetch fresh stats now, wait for them, then redraw.
+   Pull-down stays a quick reload of what is already published. */
+const encUpdated=async()=>{try{const r=await fetch(fbEncUrl()+"?t="+Date.now(),{cache:"no-store"});return (await r.json()).updated||null;}catch{return null;}};
+async function askCloudSync(){
+  if(location.port==="8756"){ try{ const r=await fetch("/fbsync",{method:"POST"}); if(r.ok) return true; }catch{} }
+  if(!FB.syncToken&&!FB.at){ try{ await fbLoad(true); }catch{} }
+  if(FB.syncToken){ try{ const r=await fetch("https://api.github.com/repos/zahraishandsome-svg/channel-portal/actions/workflows/sync.yml/dispatches",
+      {method:"POST",headers:{"Authorization":"Bearer "+FB.syncToken,"Accept":"application/vnd.github+json"},body:'{"ref":"main"}'});
+      if(r.status===204) return true; }catch{} }
+  return false;
+}
+let SYNCING=false;
+async function syncNow(){
+  if(SYNCING) return; SYNCING=true;
+  const b=$("#refresh"), tx=$("#syncTxt"); b.disabled=true; tx.textContent="Syncing…";
+  try{
+    const before=await encUpdated();
+    const asked=await askCloudSync();
+    if(asked){
+      beat("busy","syncing with cloud");
+      for(let i=0;i<30;i++){ await new Promise(r=>setTimeout(r,8000)); const u=await encUpdated(); if(u&&u!==before) break; }
+    }
+    await Promise.all([load(), fbLoad(true).catch(()=>{})]);
+    FB_DRAWN=null; render();
+    toast(asked?"Synced — latest views and stats loaded":"Reloaded the latest data (cloud sync runs every 10 min)");
+  } finally { SYNCING=false; b.disabled=false; tx.textContent="Sync"; }
+}
+$("#refresh").onclick=syncNow;
 tabs();
 if(isFbRoute(route())) render();
 load();

@@ -14,8 +14,8 @@ name: Sync channels and status
 # Add a channel to the automation and it appears in the portal within half an hour.
 
 on:
-  schedule:
-    - cron: "*/30 * * * *"
+  # Triggered every 10 min by cron-job.org (job "Portal sync (app stats) every 10 min"), by the app's Sync
+  # button and after each Facebook post. GitHub's own schedule ran only 2-3 times a day, so it is not used.
   workflow_dispatch:
 
 permissions:
