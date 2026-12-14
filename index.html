@@ -1262,19 +1262,20 @@ function missHTML(c){
    A deployed fix is worthless if the page never re-runs. The build stamps its id here
    and publishes the same id in version.json; when the app returns to the foreground it
    compares the two and reloads once if the deploy moved on. */
-const BUILD_ID="a172559b852a";
+const BUILD_ID="05723e3d0f2b";
 let updateChecking=false;
-async function checkForUpdate(){
+async function checkForUpdate(force){
   if(!SERVED||BUILD_ID.startsWith("__")||updateChecking) return;   /* unbuilt source: no self-update */
   updateChecking=true;
   try{
     const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});
     if(r.ok){
       const {build}=await r.json();
-      if(build&&build!==BUILD_ID&&sessionStorage.getItem("mda_reloaded")!==build){
+      if(build&&build!==BUILD_ID&&(force||sessionStorage.getItem("mda_reloaded")!==build)){
         sessionStorage.setItem("mda_reloaded",build);   /* never loop on a bad deploy */
+        if(force) toast("Updating Twyce…","g");
         location.reload();
-        return;
+        return true;
       }
     }
   }catch{}
@@ -1283,6 +1284,7 @@ async function checkForUpdate(){
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkForUpdate(); });
 addEventListener("focus",checkForUpdate);
 setInterval(checkForUpdate,6e5);
+setTimeout(checkForUpdate,1500);   /* also right after the app opens */
 
 let DATA_AS_OF=null;    /* when sync last published, ms */
 const SCOPE_KEY="yt_dash_scope";
@@ -2164,6 +2166,8 @@ let SYNCING=false;
 async function syncNow(){
   if(SYNCING) return; SYNCING=true;
   const b=$("#refresh"), tx=$("#syncTxt"); b.disabled=true; tx.textContent="Syncing…";
+  updateChecking=false;
+  if(await checkForUpdate(true)){ SYNCING=false; return; }   /* Sync / pull-down also installs a new app version */
   try{
     const before=await encUpdated();
     const asked=await askCloudSync();
