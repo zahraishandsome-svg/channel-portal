@@ -89,6 +89,12 @@ button,input{font-family:inherit}
 .tbar.stuck{border-bottom-color:var(--line)}
 .crumb{font-size:14px;font-weight:600;letter-spacing:-.2px;display:flex;align-items:center;gap:8px;min-width:0}
 .crumb .dim{color:var(--faint);font-weight:400}
+.tbrand{display:none;align-items:center;gap:9px;flex-shrink:0}
+.tbrand .mark{width:32px;height:32px;border-radius:10px}
+.tbrand .mark img{width:32px;height:32px}
+.tbrand .tw{font-size:21px;font-weight:800;letter-spacing:-.6px;line-height:1;
+  background:linear-gradient(120deg,#FF8A00,#E5266E);-webkit-background-clip:text;background-clip:text;color:transparent}
+@media(max-width:1000px){.tbrand{display:flex}.tbar .crumb{display:none}}
 .grow{flex:1}
 .hamb{display:none}
 
@@ -507,6 +513,7 @@ code{background:#0a0d13;border:1px solid var(--line2);border-radius:5px;padding:
       <button class="btn hamb" id="hamb" aria-label="Menu">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
       </button>
+      <div class="tbrand" id="tbrand"></div>
       <div class="crumb" id="crumb">Overview</div>
       <span class="grow"></span>
       <button class="btn" id="cmd" title="Ctrl+K">
@@ -1255,10 +1262,10 @@ function missHTML(c){
    A deployed fix is worthless if the page never re-runs. The build stamps its id here
    and publishes the same id in version.json; when the app returns to the foreground it
    compares the two and reloads once if the deploy moved on. */
-const BUILD_ID="3d629553ff47";
+const BUILD_ID="71ea99017a34";
 let updateChecking=false;
 async function checkForUpdate(){
-  if(!SERVED||BUILD_ID==="3d629553ff47"||updateChecking) return;
+  if(!SERVED||BUILD_ID==="71ea99017a34"||updateChecking) return;
   updateChecking=true;
   try{
     const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});
@@ -2170,6 +2177,8 @@ async function syncNow(){
   } finally { SYNCING=false; b.disabled=false; tx.textContent="Sync"; }
 }
 $("#refresh").onclick=syncNow;
+{ const m=document.querySelector(".brand .mark"), b=$("#tbrand");   // mobile header brand
+  if(m&&b) b.innerHTML=m.outerHTML+'<span class="tw">Twyce</span>'; }
 tabs();
 if(isFbRoute(route())) render();
 load();
