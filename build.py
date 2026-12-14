@@ -38,15 +38,15 @@ def cut(t, start, end):
 t = SRC.read_text(encoding="utf-8")
 
 # ── PWA head ──────────────────────────────────────────────────────────────
-t = sub(t, "<title>Million Dollars App</title>",
-"""<title>Million Dollars App</title>
+t = sub(t, "<title>Twyce</title>",
+"""<title>Twyce</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#08090c">
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Million Dollars">
+<meta name="apple-mobile-web-app-title" content="Twyce">
 <script src="https://accounts.google.com/gsi/client" async defer></script>""", "head")
 
 # Safe-area insets are not patched in here: they live at the END of the source
@@ -345,7 +345,7 @@ for tag, n in (("<body>", 1), ("</body>", 1), ("<style>", 1), ("</style>", 1), (
     assert t.count(tag) == n, f"{tag} x{t.count(tag)}"
 assert "AIzaSy" not in t, "an API key leaked into the published build"
 assert "UCfK4nBw" not in t, "a channel id leaked into the published build"
-assert "Million Dollars" in t, "branding missing"
+assert "Twyce" in t, "branding missing"
 
 # ── stamp the build so a running page can notice it is out of date ────────
 import json

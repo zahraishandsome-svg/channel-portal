@@ -1,6 +1,6 @@
 {
-  "name": "Million Dollars App",
-  "short_name": "Million Dollars",
+  "name": "Twyce",
+  "short_name": "Twyce",
   "description": "Live stats for every channel",
   "start_url": "./",
   "scope": "./",

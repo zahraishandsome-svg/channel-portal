@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<title>Million Dollars App</title>
+<title>Twyce</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#08090c">
 <link rel="icon" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Million Dollars">
+<meta name="apple-mobile-web-app-title" content="Twyce">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 :root{
@@ -497,7 +497,7 @@ code{background:#0a0d13;border:1px solid var(--line2);border-radius:5px;padding:
           <text x="14" y="17.4" text-anchor="middle" font-size="7" font-weight="900"
                 font-family="Arial Black,Arial,sans-serif" fill="#1f8a56">$</text>
         </svg></div>
-        <div><h1 class="wm">Million&nbsp;Dollars<span>App</span></h1>
+        <div><h1 class="wm">Twyce<span>App</span></h1>
           <div class="sub" id="sbSub">analytics</div></div>
       </div>
     </div>
@@ -1260,10 +1260,10 @@ function missHTML(c){
    A deployed fix is worthless if the page never re-runs. The build stamps its id here
    and publishes the same id in version.json; when the app returns to the foreground it
    compares the two and reloads once if the deploy moved on. */
-const BUILD_ID="fda12299b11b";
+const BUILD_ID="46d692651713";
 let updateChecking=false;
 async function checkForUpdate(){
-  if(!SERVED||BUILD_ID==="fda12299b11b"||updateChecking) return;
+  if(!SERVED||BUILD_ID==="46d692651713"||updateChecking) return;
   updateChecking=true;
   try{
     const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});
