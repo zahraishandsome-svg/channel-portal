@@ -90,14 +90,15 @@ button,input{font-family:inherit}
 .crumb{font-size:14px;font-weight:600;letter-spacing:-.2px;display:flex;align-items:center;gap:8px;min-width:0}
 .crumb .dim{color:var(--faint);font-weight:400}
 .tbrand{display:none;align-items:center;gap:9px;flex-shrink:0}
-.tbrand .mark{width:32px;height:32px;border-radius:10px}
-.tbrand .mark img{width:32px;height:32px}
+.tbrand .mark{width:40px;height:40px;border-radius:12px}
+.tbrand .mark img{width:40px;height:40px}
 .tbrand .twbox{display:flex;flex-direction:column;gap:2px;min-width:0}
-.tbrand .tplat{font-size:9.5px;font-weight:600;letter-spacing:.4px;color:var(--muted,#9aa3b2);display:flex;align-items:center;gap:5px;line-height:1}
-.tbrand .tplat i{width:5px;height:5px;border-radius:50%;display:inline-block}
-.tbrand .tw{font-size:21px;font-weight:800;letter-spacing:-.6px;line-height:1;
-  background:linear-gradient(120deg,#FF8A00,#E5266E);-webkit-background-clip:text;background-clip:text;color:transparent}
-@media(max-width:1000px){.tbrand{display:flex}.tbar .crumb{display:none}}
+.tbrand .tplat{font-size:10.5px;font-weight:600;letter-spacing:.4px;color:var(--muted,#9aa3b2);display:flex;align-items:center;gap:5px;line-height:1}
+.tbrand .tplat i{width:6px;height:6px;border-radius:50%;display:inline-block}
+.tbrand .tw{font-size:26px;font-weight:800;letter-spacing:-.7px;line-height:1;
+  background:linear-gradient(120deg,#FFA024,#FF3D7F);-webkit-background-clip:text;background-clip:text;color:transparent}
+@media(max-width:1000px){.tbrand{display:flex}.tbar .crumb{display:none}
+  .tbar{background:var(--bg,#08090c);backdrop-filter:none;-webkit-backdrop-filter:none}}   /* solid: no content showing through */
 .grow{flex:1}
 .hamb{display:none}
 
@@ -1265,7 +1266,7 @@ function missHTML(c){
    A deployed fix is worthless if the page never re-runs. The build stamps its id here
    and publishes the same id in version.json; when the app returns to the foreground it
    compares the two and reloads once if the deploy moved on. */
-const BUILD_ID="ef328a09681e";
+const BUILD_ID="b9ea09dcbc0f";
 let updateChecking=false;
 async function checkForUpdate(force){
   if(!SERVED||BUILD_ID.startsWith("__")||updateChecking) return;   /* unbuilt source: no self-update */
