@@ -97,8 +97,15 @@ button,input{font-family:inherit}
 .tbrand .tplat i{width:6px;height:6px;border-radius:50%;display:inline-block}
 .tbrand .tw{font-size:26px;font-weight:800;letter-spacing:-.7px;line-height:1;
   background:linear-gradient(120deg,#FFA024,#FF3D7F);-webkit-background-clip:text;background-clip:text;color:transparent}
-@media(max-width:1000px){.tbrand{display:flex}.tbar .crumb{display:none}
-  .tbar{background:var(--bg,#08090c);backdrop-filter:none;-webkit-backdrop-filter:none}}   /* solid: no content showing through */
+/* same header on laptop and phone: logo + Twyce + YouTube/Facebook, solid background */
+.tbrand{display:flex}
+.tbar{background:var(--bg,#08090c);backdrop-filter:none;-webkit-backdrop-filter:none}
+@media(min-width:1001px){
+  .sb-head{display:none}                                   /* the brand lives in the top bar now */
+  .tbar{min-height:66px}
+  .tbar .crumb{padding-left:16px;margin-left:6px;border-left:1px solid var(--line)}
+}
+@media(max-width:1000px){.tbar .crumb{display:none}}
 .grow{flex:1}
 .hamb{display:none}
 
@@ -1266,7 +1273,7 @@ function missHTML(c){
    A deployed fix is worthless if the page never re-runs. The build stamps its id here
    and publishes the same id in version.json; when the app returns to the foreground it
    compares the two and reloads once if the deploy moved on. */
-const BUILD_ID="b9ea09dcbc0f";
+const BUILD_ID="daf69184a2a0";
 let updateChecking=false;
 async function checkForUpdate(force){
   if(!SERVED||BUILD_ID.startsWith("__")||updateChecking) return;   /* unbuilt source: no self-update */
