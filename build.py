@@ -72,6 +72,9 @@ t, _n = re.subn(r'const DEFAULT_KEY="AIza[\w-]*";', 'const DEFAULT_KEY="";', t)
 assert _n == 1, "anchor missing: default key"
 a = t.index("const CHANNELS=[")
 t = t[:a] + "let CHANNELS=[];" + t[t.index("];", a) + 2:]
+# the manual-channel list ships empty too; manual.enc fills it (owner 2026-12-18)
+a = t.index("const MANUAL_CHANNELS=[")
+t = t[:a] + "let MANUAL_CHANNELS=[];" + t[t.index("];", a) + 2:]
 
 # ── config from a setup link, channel list from the encrypted publish ─────
 t = sub(t, "let CHANNELS=[];",
@@ -127,6 +130,21 @@ async function syncChannels(cfg){
     }
   }catch(e){ console.warn("channel sync failed",e); }
   return false;
+}
+/** The manually uploaded channels (Twyce "Manual" view), published as manual.enc
+    with the same key. Kept apart from the automation list on purpose. */
+async function syncManual(cfg){
+  const b64=cfg?.encKey; if(!b64) return;
+  try{
+    const r=await fetch("manual.enc?t="+Date.now()); if(!r.ok) return;
+    const env=await r.json();
+    const raw=s=>Uint8Array.from(atob(s),ch=>ch.charCodeAt(0));
+    const key=await crypto.subtle.importKey("raw",
+      raw(b64.replace(/-/g,"+").replace(/_/g,"/")),"AES-GCM",false,["decrypt"]);
+    const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:raw(env.nonce)},key,raw(env.data));
+    const list=JSON.parse(new TextDecoder().decode(plain)).channels;
+    if(Array.isArray(list)) MANUAL_CHANNELS=list;
+  }catch(e){ console.warn("manual sync failed",e); }
 }''', "config + sync")
 
 # ── first run ─────────────────────────────────────────────────────────────
@@ -186,7 +204,7 @@ r'''function setupScreen(){
 async function load(){
   if(MODE!=="local"){
     const cfg=loadConfig();
-    await syncChannels(cfg);
+    await Promise.all([syncChannels(cfg), syncManual(cfg)]);
     if(!CHANNELS.length){ beat("err","setup needed"); setupScreen(); return; }
   }''', "setup screen")
 

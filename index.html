@@ -428,6 +428,9 @@ code{background:#0a0d13;border:1px solid var(--line2);border-radius:5px;padding:
 .scope button.on{background:var(--accent);color:#fff;font-weight:600}
 .scope button:not(.on):hover{color:var(--fg);background:var(--raised2)}
 .scope-row{display:flex;align-items:center;gap:11px;flex-wrap:wrap;margin-bottom:16px}
+.mode-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:12px}
+.mode-row .kinds{overflow-x:auto;max-width:100%}
+.mode-row .kinds button{white-space:nowrap}
 .scope-note{font-size:11.5px;color:var(--faint)}
 /* owning Google account */
 .mail{display:inline-flex;align-items:center;gap:5px;margin-top:5px;max-width:100%;
@@ -621,8 +624,33 @@ async function syncChannels(cfg){
   }catch(e){ console.warn("channel sync failed",e); }
   return false;
 }
+/** The manually uploaded channels (Twyce "Manual" view), published as manual.enc
+    with the same key. Kept apart from the automation list on purpose. */
+async function syncManual(cfg){
+  const b64=cfg?.encKey; if(!b64) return;
+  try{
+    const r=await fetch("manual.enc?t="+Date.now()); if(!r.ok) return;
+    const env=await r.json();
+    const raw=s=>Uint8Array.from(atob(s),ch=>ch.charCodeAt(0));
+    const key=await crypto.subtle.importKey("raw",
+      raw(b64.replace(/-/g,"+").replace(/_/g,"/")),"AES-GCM",false,["decrypt"]);
+    const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:raw(env.nonce)},key,raw(env.data));
+    const list=JSON.parse(new TextDecoder().decode(plain)).channels;
+    if(Array.isArray(list)) MANUAL_CHANNELS=list;
+  }catch(e){ console.warn("manual sync failed",e); }
+}
+/* owner 2026-12-18: manually uploaded channels, a separate view (never mixed with the automation) */
+let MANUAL_CHANNELS=[];
+const MAN_KEY="yt_dash_manual", MKIND_KEY="yt_dash_mkind";
+let MANUAL=localStorage.getItem(MAN_KEY)==="1", MKIND=localStorage.getItem(MKIND_KEY)||"all";
+const MKINDS=[["all","All"],["long","Long"],["shorts","Shorts"],["mix","Mix"],["clip","Clipping"]];
+/* All = every own manual channel; clipping channels (cut from other creators' long videos) only under Clipping */
+const activeList=()=>!MANUAL?CHANNELS
+  :MANUAL_CHANNELS.filter(c=>MKIND==="all"?c.kind!=="clip":c.kind===MKIND);
+
 const PER_CHANNEL=10, DEEP_MAX=250, LOW_VIEWS=150;
-const HIST_KEY="yt_dash_history_v2", HIST_DAYS=120;
+let HIST_KEY="yt_dash_history_v2"; const HIST_DAYS=120;
+const histKeyFor=()=>MANUAL?"yt_dash_history_manual_v1":"yt_dash_history_v2";
 const RANGES=[["1","24h"],["3","3d"],["7","7d"],["30","30d"],["90","3mo"],["all","All"],["custom","Custom"]];
 /* Three ways this page runs:
      local  — the desktop app on :8756 (has /status /link /analytics /probe)
@@ -795,21 +823,25 @@ function setupScreen(){
 async function load(){
   if(MODE!=="local"){
     const cfg=loadConfig();
-    await syncChannels(cfg);
+    await Promise.all([syncChannels(cfg), syncManual(cfg)]);
     if(!CHANNELS.length){ beat("err","setup needed"); setupScreen(); return; }
   }
   const b=$("#refresh");b.disabled=true;beat("busy","syncing");
   await linkStatus();
   const errors=[];let items;
+  HIST_KEY=histKeyFor();
+  const LIST=activeList();
+  if(!LIST.length){ ST={channels:[],videos:[],errors:[],at:new Date()};DEEP={};ANA={};
+    render(); beat("ok","no channels in this group"); b.disabled=false; return; }
   try{ items=(await api("channels",{part:"snippet,statistics,contentDetails",
-        id:CHANNELS.map(c=>c.id).join(",")})).items||[]; }
+        id:LIST.map(c=>c.id).join(",")})).items||[]; }
   catch(e){ beat("err","failed");
     $("#page").innerHTML=`<div class="alert e"><b>Could not reach the YouTube API.</b><br>${esc(e.message)}
       ${/suspend|not valid|disabled/i.test(e.message)?`<br><br>This usually means the API key was suspended or is
       wrong. Open <b>API</b> in the top bar and paste a working key.`:""}</div>`;
     b.disabled=false; return; }
   const by=Object.fromEntries(items.map(i=>[i.id,i]));
-  const channels=CHANNELS.map(c=>{const it=by[c.id];
+  const channels=LIST.map(c=>{const it=by[c.id];
     if(!it){errors.push(c.label);return{...c,dead:true};}
     return{...c,dead:false,title:it.snippet.title,
       avatar:it.snippet.thumbnails?.default?.url||"",
@@ -1036,9 +1068,12 @@ const closeSb=()=>{$("#sb").classList.remove("open");$("#scrim2").classList.remo
 
 /* ══ overview ══ */
 function overview(){
+  if(!ST.channels.length&&MANUAL){
+    $("#crumb").innerHTML=`Overview <span class="dim">· manual</span>`;
+    $("#page").innerHTML=modeRow()+emptyGroup(); wireMode(); return; }
   const hist=readHist(),prev=prevDay(hist);
   const {channels,videos,errors}=ST, live=channels.filter(c=>!c.dead);
-  $("#crumb").innerHTML=`Overview <span class="dim">· ${live.length} channels</span>`;
+  $("#crumb").innerHTML=`Overview <span class="dim">· ${MANUAL?"manual · ":""}${live.length} channels</span>`;
 
   const tSubs=live.reduce((a,c)=>a+c.subs,0);
   /* views follow the scope; subscribers cannot — YouTube publishes no history */
@@ -1067,6 +1102,7 @@ function overview(){
     ${!SERVED?`<div class="alert i"><b>Running from a file.</b> Launch <b>YT Dashboard</b> from your
       Desktop to enable per-channel API linking (real per-day views, watch time, retention).</div>`:""}
 
+    ${modeRow()}
     ${scopeRow()}
     <div class="stats">
       ${statCard("Total subscribers",kf(tSubs),trendEl(tSubs,pSubs)+(prev?` vs ${prev.key}`:" tracking starts today"),
@@ -1100,6 +1136,7 @@ function overview(){
 
   wireCommon(overview);
   wireMail();
+  wireMode();
   $("#chseg").querySelectorAll("button").forEach(b=>b.onclick=()=>{FILTER=b.dataset.ch||null;overview();});
   $("#scope")?.querySelectorAll("button").forEach(b=>b.onclick=async()=>{
     if(SCOPE===b.dataset.s) return;
@@ -1273,7 +1310,7 @@ function missHTML(c){
    A deployed fix is worthless if the page never re-runs. The build stamps its id here
    and publishes the same id in version.json; when the app returns to the foreground it
    compares the two and reloads once if the deploy moved on. */
-const BUILD_ID="daf69184a2a0";
+const BUILD_ID="16c6988391a2";
 let updateChecking=false;
 async function checkForUpdate(force){
   if(!SERVED||BUILD_ID.startsWith("__")||updateChecking) return;   /* unbuilt source: no self-update */
@@ -1310,6 +1347,30 @@ function scopeStats(c){
   return {views:sum, count:mine.length, avg:Math.round(sum/mine.length),
           exact:!!ST.windowReady};
 }
+function modeRow(){
+  return `<div class="mode-row">
+    <div class="scope" id="mode">
+      <button data-m="0" class="${!MANUAL?"on":""}">Workflow</button>
+      <button data-m="1" class="${MANUAL?"on":""}">Manual</button>
+    </div>
+    ${MANUAL?`<div class="scope kinds" id="mkind">${MKINDS.map(([k,n])=>
+      `<button data-k="${k}" class="${MKIND===k?"on":""}">${n}</button>`).join("")}</div>`:""}</div>`;
+}
+function wireMode(){
+  $("#mode")?.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+    const m=b.dataset.m==="1"; if(m===MANUAL) return;
+    MANUAL=m; localStorage.setItem(MAN_KEY,m?"1":"0"); FILTER=null; load();
+  });
+  $("#mkind")?.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+    if(MKIND===b.dataset.k) return;
+    MKIND=b.dataset.k; localStorage.setItem(MKIND_KEY,MKIND); FILTER=null; load();
+  });
+}
+const emptyGroup=()=>`<div class="empty">${MANUAL
+  ?`Is group mein abhi koi manual channel nahi hai.<br><span class="dim">${MKIND==="mix"
+     ?"Mix = jis channel par long aur shorts dono lagte hain. Abhi aisa koi channel nahi."
+     :"Doosra group chunein."}</span>`
+  :"Abhi koi channel nahi hai."}</div>`;
 function scopeRow(){
   return `<div class="scope-row">
     <div class="scope" id="scope">
@@ -1352,6 +1413,7 @@ async function loadWindow(){
    Which Gmail a channel lives under is not derivable from anything on screen, and it is
    what you need when signing in on a phone. Tap to copy. */
 function mailHTML(c){
+  if(c.kind) return "";        /* manual channels: no automation email */
   const e=(c.email||"").trim();
   if(!e) return `<div class="mail none" title="Add owner_email to this channel's channels.yaml">
     <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1705,11 +1767,11 @@ function channelsPage(){
   const ranked=[...ST.channels].sort((a,b)=>
     a.dead!==b.dead?(a.dead?1:-1):(b.views??-1)-(a.views??-1));
   if(!ranked.length){
-    $("#page").innerHTML=`<div class="empty">Abhi koi channel nahi hai.<br>
-      <span class="dim">Settings mein apna setup link paste karein.</span></div>`;
-    return;
+    $("#page").innerHTML=modeRow()+(MANUAL?emptyGroup():`<div class="empty">Abhi koi channel nahi hai.<br>
+      <span class="dim">Settings mein apna setup link paste karein.</span></div>`);
+    wireMode(); return;
   }
-  $("#page").innerHTML=`<div class="cards">${
+  $("#page").innerHTML=modeRow()+`<div class="cards">${
     ranked.map(c=>{
       const pip=c.dead?(c.probe?.status==="indexing"?"a":"r"):(c.avg!==null&&c.avg<LOW_VIEWS?"a":"g");
       return `<button class="ch-row" data-go="${esc(c.label)}">
@@ -1721,6 +1783,7 @@ function channelsPage(){
         <span class="pip ${pip}"></span>
       </button>`;}).join("")}</div>`;
   $$("#page .ch-row").forEach(el=>el.onclick=()=>{location.hash="#/"+el.dataset.go;});
+  wireMode();
 }
 
 /* ══ search tab ══

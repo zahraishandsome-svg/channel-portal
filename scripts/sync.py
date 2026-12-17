@@ -298,3 +298,24 @@ Path("channels.enc").write_text(
     encoding="utf-8")
 Path("status.json").write_text(json.dumps(status, indent=1), encoding="utf-8")
 print(f"published {len(channels)} channels")
+
+
+# ── 6. manually uploaded channels (owner 2026-12-18) ───────────────────────
+# Twyce's "Manual" view. The list lives only in the MANUAL_CHANNELS secret and is
+# published encrypted like channels.enc; rewritten only when the list changes.
+man = os.environ.get("MANUAL_CHANNELS", "").strip()
+if man:
+    mlist = json.loads(man).get("channels", [])
+    old = None
+    try:
+        env0 = json.loads(Path("manual.enc").read_text(encoding="utf-8"))
+        old = json.loads(AESGCM(key).decrypt(base64.b64decode(env0["nonce"]),
+                                             base64.b64decode(env0["data"]), None))["channels"]
+    except Exception:
+        pass
+    if old != mlist:
+        n2 = os.urandom(12)
+        Path("manual.enc").write_text(json.dumps({"v": 1, "nonce": base64.b64encode(n2).decode(),
+            "data": base64.b64encode(AESGCM(key).encrypt(n2, json.dumps({"channels": mlist}).encode(), None)).decode(),
+            "count": len(mlist)}, indent=1), encoding="utf-8")
+    print(f"manual channels: {len(mlist)}" + (" (updated)" if old != mlist else ""))
