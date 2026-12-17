@@ -306,6 +306,9 @@ print(f"published {len(channels)} channels")
 man = os.environ.get("MANUAL_CHANNELS", "").strip()
 if man:
     mlist = json.loads(man).get("channels", [])
+    # moved into the automation -> shown with the workflow channels only (owner 2026-12-18)
+    auto_ids = {c["id"] for c in channels}
+    mlist = [c for c in mlist if c.get("id") not in auto_ids]
     old = None
     try:
         env0 = json.loads(Path("manual.enc").read_text(encoding="utf-8"))

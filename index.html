@@ -644,9 +644,11 @@ let MANUAL_CHANNELS=[];
 const MAN_KEY="yt_dash_manual", MKIND_KEY="yt_dash_mkind";
 let MANUAL=localStorage.getItem(MAN_KEY)==="1", MKIND=localStorage.getItem(MKIND_KEY)||"all";
 const MKINDS=[["all","All"],["long","Long"],["shorts","Shorts"],["mix","Mix"],["clip","Clipping"]];
-/* All = every own manual channel; clipping channels (cut from other creators' long videos) only under Clipping */
-const activeList=()=>!MANUAL?CHANNELS
-  :MANUAL_CHANNELS.filter(c=>MKIND==="all"?c.kind!=="clip":c.kind===MKIND);
+/* All = every manual channel incl. clipping (owner 18 Dec); Clipping = only the clip channels */
+/* a channel moved into the automation shows with the workflow channels only, never under Manual */
+const activeList=()=>{ if(!MANUAL) return CHANNELS;
+  const auto=new Set(CHANNELS.map(c=>c.id));
+  return MANUAL_CHANNELS.filter(c=>!auto.has(c.id)&&(MKIND==="all"||c.kind===MKIND)); };
 
 const PER_CHANNEL=10, DEEP_MAX=250, LOW_VIEWS=150;
 let HIST_KEY="yt_dash_history_v2"; const HIST_DAYS=120;
@@ -1310,7 +1312,7 @@ function missHTML(c){
    A deployed fix is worthless if the page never re-runs. The build stamps its id here
    and publishes the same id in version.json; when the app returns to the foreground it
    compares the two and reloads once if the deploy moved on. */
-const BUILD_ID="16c6988391a2";
+const BUILD_ID="07a2a79083b3";
 let updateChecking=false;
 async function checkForUpdate(force){
   if(!SERVED||BUILD_ID.startsWith("__")||updateChecking) return;   /* unbuilt source: no self-update */
