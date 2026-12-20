@@ -725,7 +725,8 @@ function deco(v,s){const x=s[v.id]||{};
 let ST={channels:[],videos:[],errors:[],at:null};
 let LINK={configured:false,linked:{},redirect_uri:""};
 let DEEP={},ANA={},SORT={k:"published",dir:-1},FILTER=null,Q="",RANGE={k:"7",from:"",to:""},TIMER=null;
-const route=()=>location.hash.replace(/^#\/?/,"")||"";
+/* owner 21 Dec: labels with spaces ("Julia Rose") arrive as "Julia%20Rose" in the hash and never opened */
+const route=()=>{const r=location.hash.replace(/^#\/?/,"")||""; try{return decodeURIComponent(r);}catch{return r;}};
 const linked=l=>!!LINK.linked?.[l];
 const beat=(k,t)=>{$("#beat").className="beat"+(k==="busy"?" busy":k==="err"?" err":"");$("#beatTxt").textContent=t;};
 
@@ -1312,7 +1313,7 @@ function missHTML(c){
    A deployed fix is worthless if the page never re-runs. The build stamps its id here
    and publishes the same id in version.json; when the app returns to the foreground it
    compares the two and reloads once if the deploy moved on. */
-const BUILD_ID="07a2a79083b3";
+const BUILD_ID="f0dd664c2150";
 let updateChecking=false;
 async function checkForUpdate(force){
   if(!SERVED||BUILD_ID.startsWith("__")||updateChecking) return;   /* unbuilt source: no self-update */
