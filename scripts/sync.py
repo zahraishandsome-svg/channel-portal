@@ -27,6 +27,10 @@ GH_TOKEN = os.environ["GH_TOKEN"]
 YT_KEY = os.environ["YT_API_KEY"]
 ENC_KEY = os.environ["PORTAL_ENC_KEY"] if "PORTAL_ENC_KEY" in os.environ else os.environ["ENC_KEY"]
 OWNER = "zahraishandsome-svg"
+# The owner's private list (a secret, because every repo here is public): "channels" = uploaded from the laptop,
+# "emails" = {YouTube channel id: Gmail} for EVERY channel. The app must show the Gmail on each card (owner 2026-12-31).
+MAN = json.loads(os.environ.get("MANUAL_CHANNELS", "").strip() or "{}")
+EMAILS = MAN.get("emails", {})
 REPO_RE = re.compile(r"^tiktok-yt-automation(-\d+)?$")
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36")
@@ -214,7 +218,7 @@ for label, info in sorted(found.items(), key=lambda kv: int(re.sub(r"\D", "", kv
         continue
     channels.append({"label": short, "id": cid, "tiktok": info["tiktok"],
                      "slots": info.get("slots") or [],
-                     "email": info.get("email") or "",
+                     "email": EMAILS.get(cid) or info.get("email") or "",
                      "today": _today_report(label, info)})
 print("resolved:", [c["label"] for c in channels])
 if not channels:
@@ -281,8 +285,13 @@ status = {}
 for c in channels:
     status[hashlib.sha256(c["id"].encode()).hexdigest()] = probe(c["id"])
     time.sleep(1.5)
+# moved into the automation -> shown with the workflow channels only (owner 2026-12-18)
+manual = [dict(c, email=EMAILS.get(c.get("id"), "")) for c in MAN.get("channels", [])
+          if c.get("id") not in {x["id"] for x in channels}]
+status["_no_email"] = sum(1 for c in channels + manual if not c["email"])   # the nightly check reads this count
+print("channels without an email:", status["_no_email"])
 status["_checked"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-print(json.dumps({k[:8] + "…": v for k, v in status.items() if k != "_checked"}, indent=1))
+print(json.dumps({k[:8] + "…": v for k, v in status.items() if not k.startswith("_")}, indent=1))
 
 
 # ── 5. publish ─────────────────────────────────────────────────────────────
@@ -303,12 +312,8 @@ print(f"published {len(channels)} channels")
 # ── 6. manually uploaded channels (owner 2026-12-18) ───────────────────────
 # Twyce's "Manual" view. The list lives only in the MANUAL_CHANNELS secret and is
 # published encrypted like channels.enc; rewritten only when the list changes.
-man = os.environ.get("MANUAL_CHANNELS", "").strip()
-if man:
-    mlist = json.loads(man).get("channels", [])
-    # moved into the automation -> shown with the workflow channels only (owner 2026-12-18)
-    auto_ids = {c["id"] for c in channels}
-    mlist = [c for c in mlist if c.get("id") not in auto_ids]
+if MAN:
+    mlist = manual
     old = None
     try:
         env0 = json.loads(Path("manual.enc").read_text(encoding="utf-8"))

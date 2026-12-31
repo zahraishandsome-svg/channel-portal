@@ -1313,7 +1313,7 @@ function missHTML(c){
    A deployed fix is worthless if the page never re-runs. The build stamps its id here
    and publishes the same id in version.json; when the app returns to the foreground it
    compares the two and reloads once if the deploy moved on. */
-const BUILD_ID="f0dd664c2150";
+const BUILD_ID="eca48cf2121d";
 let updateChecking=false;
 async function checkForUpdate(force){
   if(!SERVED||BUILD_ID.startsWith("__")||updateChecking) return;   /* unbuilt source: no self-update */
@@ -1415,10 +1415,9 @@ async function loadWindow(){
 /* ══ owning account ══
    Which Gmail a channel lives under is not derivable from anything on screen, and it is
    what you need when signing in on a phone. Tap to copy. */
-function mailHTML(c){
-  if(c.kind) return "";        /* manual channels: no automation email */
+function mailHTML(c){          /* on every card, workflow and manual (owner 2026-12-31: email is mandatory) */
   const e=(c.email||"").trim();
-  if(!e) return `<div class="mail none" title="Add owner_email to this channel's channels.yaml">
+  if(!e) return `<div class="mail none" title="Add this channel to emails in private/manual_channels.json">
     <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <rect x="2" y="4" width="20" height="16" rx="2.5"/><path d="M2.5 7l9.5 6.5L21.5 7"/></svg>
     <span class="adr">email not recorded</span></div>`;
